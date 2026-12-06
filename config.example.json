@@ -1,0 +1,5 @@
+﻿{
+  "aws_ip": "YOUR_EC2_PUBLIC_IP",
+  "aws_port": "52222",
+  "pem_filename": "your-key.pem"
+}

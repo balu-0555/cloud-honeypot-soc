@@ -1,0 +1,17 @@
+﻿# Python & Virtual Environment
+venv/
+__pycache__/
+*.pyc
+
+# Secrets, Keys & Local Config
+.env
+config.json
+start_dashboard.bat
+*.pem
+*.key
+
+# Raw Logs, GeoIP Cache & Local Reports (contains your test IP)
+cowrie.json
+enriched_attacks.csv
+geoip_cache.json
+incident_report_*.md
