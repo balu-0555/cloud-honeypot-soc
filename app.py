@@ -233,23 +233,27 @@ with tab2:
 
 # --- Forensic Report Download ---
 cmds_run = ip_df[ip_df["command"] != ""]["command"].tolist()
+cmds_joined = " ".join(cmds_run)
 creds_unique = ip_df[(ip_df["username"] != "") | (ip_df["password"] != "")][["username", "password"]].drop_duplicates()
-touched_decoy = any(k in " ".join(cmds_run).lower() for k in HONEYFILE_KEYWORDS)
+touched_decoy = any(k in cmds_joined.lower() for k in HONEYFILE_KEYWORDS)
 
 mitre_tags = []
 if not creds_unique.empty:
     mitre_tags.append("- **T1110.001** — Brute Force: Password Guessing")
-if any(c in " ".join(cmds_run) for c in ["uname", "lscpu", "cpuinfo"]):
+if any(c in cmds_joined for c in ["uname", "lscpu", "cpuinfo"]):
     mitre_tags.append("- **T1082** — System Information Discovery")
-if any(c in " ".join(cmds_run) for c in ["whoami", "/etc/passwd", "id"]):
+if any(c in cmds_joined for c in ["whoami", "/etc/passwd", "id"]):
     mitre_tags.append("- **T1087.001** — Account Discovery")
-if any(c in " ".join(cmds_run) for c in ["wget", "curl", "tftp"]):
+if any(c in cmds_joined for c in ["wget", "curl", "tftp", "ftpget"]):
     mitre_tags.append("- **T1105** — Ingress Tool Transfer")
+if any(c in cmds_joined for c in ["iptables", "ufw"]):
+    mitre_tags.append("- **T1562.004** — Impair Defenses: Disable or Modify System Firewall")
 if touched_decoy:
     mitre_tags.append("- **T1552.001** — Unsecured Credentials: Credentials In Files (Decoy Accessed)")
 if cmds_run:
     mitre_tags.append("- **T1059.004** — Command and Scripting Interpreter: Unix Shell")
 
+fence = "`" * 3
 report_text = f"""# Honeypot Forensic Incident Report: {selected_ip}
 
 ## 1. Attacker Profile
@@ -268,13 +272,14 @@ report_text = f"""# Honeypot Forensic Incident Report: {selected_ip}
 {creds_unique.to_string(index=False) if not creds_unique.empty else "None recorded"}
 
 ## 4. Executed Shell Commands
-```bash
+{fence}bash
 {chr(10).join(cmds_run) if cmds_run else "# No commands executed"}
+{fence}
 """
 
 st.download_button(
-label=f"⬇️ Download Forensic Report for {selected_ip} (.md)",
-data=report_text,
-file_name=f"incident_report_{selected_ip.replace('.', '_')}.md",
-mime="text/markdown"
+    label=f"⬇️ Download Forensic Report for {selected_ip} (.md)",
+    data=report_text,
+    file_name=f"incident_report_{selected_ip.replace('.', '_')}.md",
+    mime="text/markdown"
 )
