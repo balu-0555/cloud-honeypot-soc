@@ -119,11 +119,11 @@ def batch_geoip(ips, geo_cache, http_session=None):
                     for ip, item in zip(chunk, results):
                         if item.get("status") == "success":
                             geo_cache[ip] = {
-                                "country": item.get("country", "Unknown"),
-                                "city": item.get("city", "Unknown"),
-                                "lat": item.get("lat", 0.0),
-                                "lon": item.get("lon", 0.0),
-                                "isp": item.get("isp", "Unknown"),
+                                "country": item.get("country") or "Unknown",
+                                "city": item.get("city") or "Unknown",
+                                "lat": item.get("lat") if item.get("lat") is not None else 0.0,
+                                "lon": item.get("lon") if item.get("lon") is not None else 0.0,
+                                "isp": item.get("isp") or "Unknown",
                             }
                         else:
                             geo_cache[ip] = {
@@ -504,13 +504,13 @@ def main():
                 continue
 
             dedup_key = (
-                event.get("timestamp", ""),
-                event.get("session", ""),
+                event.get("timestamp") or "",
+                event.get("session") or "",
                 event_id,
-                event.get("input", "") or event.get("message", ""),
-                event.get("username", ""),
-                event.get("password", ""),
-                event.get("url", ""),
+                (event.get("input") or "") or (event.get("message") or ""),
+                event.get("username") or "",
+                event.get("password") or "",
+                event.get("url") or "",
             )
             if dedup_key in seen_event_keys:
                 continue
@@ -557,14 +557,14 @@ def main():
                 ioc_map[key]["first_seen"] = first_seen
 
     for event in raw_events:
-        ip = event.get("src_ip", "")
-        ts = event.get("timestamp", "")
-        session = event.get("session", "")
-        event_id = event.get("eventid", "")
-        cmd = event.get("input", "")
-        dl_url = event.get("url", "")
-        shasum = event.get("shasum", "")
-        outfile = event.get("outfile", "")
+        ip = event.get("src_ip") or ""
+        ts = event.get("timestamp") or ""
+        session = event.get("session") or ""
+        event_id = event.get("eventid") or ""
+        cmd = event.get("input") or ""
+        dl_url = event.get("url") or ""
+        shasum = event.get("shasum") or ""
+        outfile = event.get("outfile") or ""
 
         enrich = ip_enrichment.get(
             ip,
@@ -595,8 +595,8 @@ def main():
                 "session": session,
                 "src_ip": ip,
                 "event_type": event_id,
-                "username": event.get("username", ""),
-                "password": event.get("password", ""),
+                "username": event.get("username") or "",
+                "password": event.get("password") or "",
                 "command": cmd,
                 "download_url": dl_url,
                 "country": enrich["country"],

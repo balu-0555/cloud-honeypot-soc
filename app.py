@@ -301,7 +301,7 @@ def build_txt_report(ctx):
 # --- Sidebar: Controls & Sync ---
 with st.sidebar:
     st.header("⚙️ SOC Controls")
-    if st.button("🔄 Sync Latest Logs from AWS", use_container_width=True, type="primary"):
+    if st.button("🔄 Sync Latest Logs from AWS", width="stretch", type="primary"):
         with st.spinner("Pulling cowrie.json from AWS & enriching IPs..."):
             try:
                 subprocess.run([sys.executable, "sync_logs.py"], check=True, capture_output=True, text=True)
@@ -320,6 +320,22 @@ with st.sidebar:
     else:
         st.caption("🕒 Last synced: Never")
 
+    if st.button("📦 Backup Logs to Telegram", width="stretch"):
+        with st.spinner("Compressing cowrie.json & uploading to Telegram..."):
+            try:
+                subprocess.run(
+                    [sys.executable, "sync_logs.py", "--backup-now"],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                st.success("Compressed log backup sent to Telegram!")
+            except subprocess.CalledProcessError as e:
+                err_msg = (e.stderr or "").strip() or str(e)
+                st.error(f"Backup failed:\n{err_msg}")
+            except Exception as e:
+                st.error(f"Backup failed: {e}")
+
     st.divider()
     map_style = st.selectbox("🗺️ Map Style", ["OpenStreetMap", "Esri Satellite"])
     if os.path.exists(IOCS_FILE):
@@ -329,7 +345,7 @@ with st.sidebar:
                 data=ioc_f.read(),
                 file_name="iocs.csv",
                 mime="text/csv",
-                use_container_width=True,
+                width="stretch",
             )
     else:
         st.download_button(
@@ -337,7 +353,7 @@ with st.sidebar:
             data="",
             file_name="iocs.csv",
             mime="text/csv",
-            use_container_width=True,
+            width="stretch",
             disabled=True,
         )
 
@@ -373,11 +389,15 @@ for col, default_val in [
     if col not in df.columns:
         df[col] = default_val
 
-# Parse timestamps for timeline
-df["dt"] = pd.to_datetime(df["timestamp"], errors="coerce")
+# Parse timestamps for timeline (UTC-aware)
+df["dt"] = pd.to_datetime(df["timestamp"], errors="coerce", utc=True)
 
-# Sidebar Country, Blocklist & Actor Filters
+# Sidebar Time-Window, Country, Blocklist & Actor Filters
 with st.sidebar:
+    time_window = st.selectbox(
+        "🕒 Time Window",
+        ["All Time", "Last 24 Hours", "Last 7 Days", "Last 30 Days"],
+    )
     countries = sorted(df["country"].unique().tolist())
     selected_countries = st.multiselect(
         "🌍 Filter by Country",
@@ -389,6 +409,10 @@ with st.sidebar:
     human_only = st.toggle("🧑‍💻 Likely Human Sessions Only", value=False)
 
 filtered_df = df if not selected_countries else df[df["country"].isin(selected_countries)]
+if time_window != "All Time":
+    days_map = {"Last 24 Hours": 1, "Last 7 Days": 7, "Last 30 Days": 30}
+    cutoff = pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=days_map[time_window])
+    filtered_df = filtered_df[filtered_df["dt"] >= cutoff]
 if blocklist_only:
     filtered_df = filtered_df[filtered_df["blocklist_hit"] == "Yes"]
 if human_only:
@@ -520,7 +544,7 @@ with tab_trends:
                     line=dict(color="#00D4FF", width=2),
                     fillcolor="rgba(0, 212, 255, 0.18)",
                 )
-                st.plotly_chart(style_plotly_fig(fig_trend), use_container_width=True)
+                st.plotly_chart(style_plotly_fig(fig_trend), width="stretch")
             else:
                 st.info("Not enough timestamp data yet.")
 
@@ -551,7 +575,7 @@ with tab_trends:
                     )
                 ],
             )
-            st.plotly_chart(fig_actor, use_container_width=True)
+            st.plotly_chart(fig_actor, width="stretch")
 
 with tab_top:
     col_ips, col_ctry = st.columns(2)
@@ -575,7 +599,7 @@ with tab_top:
                     title="Top 10 Attacking IPs",
                 )
                 fig_ips.update_traces(marker_color="#FF4B4B", textposition="outside", cliponaxis=False)
-                st.plotly_chart(style_plotly_fig(fig_ips, horizontal_bar=True), use_container_width=True)
+                st.plotly_chart(style_plotly_fig(fig_ips, horizontal_bar=True), width="stretch")
             else:
                 st.info("No attacker IP data yet.")
 
@@ -593,7 +617,7 @@ with tab_top:
                     title="Top 10 Attacking Countries",
                 )
                 fig_ctry.update_traces(marker_color="#00D4FF", textposition="outside", cliponaxis=False)
-                st.plotly_chart(style_plotly_fig(fig_ctry, horizontal_bar=True), use_container_width=True)
+                st.plotly_chart(style_plotly_fig(fig_ctry, horizontal_bar=True), width="stretch")
             else:
                 st.info("No country data yet.")
 
@@ -623,7 +647,7 @@ with tab_mitre:
                 title="Attacker Behavior — MITRE ATT&CK Tactics",
             )
             fig_mitre.update_traces(marker_color="#F59E0B", textposition="outside", cliponaxis=False)
-            st.plotly_chart(style_plotly_fig(fig_mitre, horizontal_bar=True), use_container_width=True)
+            st.plotly_chart(style_plotly_fig(fig_mitre, horizontal_bar=True), width="stretch")
         else:
             st.info("No command-level MITRE techniques detected yet.")
 
@@ -643,7 +667,7 @@ with tab_mitre:
                     title="Top 10 Attempted Usernames",
                 )
                 fig_users.update_traces(marker_color="#10B981", textposition="outside", cliponaxis=False)
-                st.plotly_chart(style_plotly_fig(fig_users, horizontal_bar=True), use_container_width=True)
+                st.plotly_chart(style_plotly_fig(fig_users, horizontal_bar=True), width="stretch")
             else:
                 st.info("No username attempts recorded yet.")
 
@@ -662,7 +686,7 @@ with tab_mitre:
                     title="Top 10 Attempted Passwords",
                 )
                 fig_pass.update_traces(marker_color="#00D4FF", textposition="outside", cliponaxis=False)
-                st.plotly_chart(style_plotly_fig(fig_pass, horizontal_bar=True), use_container_width=True)
+                st.plotly_chart(style_plotly_fig(fig_pass, horizontal_bar=True), width="stretch")
             else:
                 st.info("No password attempts recorded yet.")
 
@@ -682,7 +706,7 @@ with c1:
             .sort_values(by="Attempts", ascending=False)
             .head(15)
         )
-        st.dataframe(cred_table, use_container_width=True, hide_index=True)
+        st.dataframe(cred_table, width="stretch", hide_index=True)
     else:
         st.info("No password login attempts recorded yet.")
 
@@ -690,7 +714,7 @@ with c2:
     st.subheader("💻 Recent Captured Commands (All Attackers)")
     cmds = filtered_df[filtered_df["event_type"] == "cowrie.command.input"][["timestamp", "src_ip", "country", "command"]]
     if not cmds.empty:
-        st.dataframe(cmds.sort_values("timestamp", ascending=False).head(50), use_container_width=True, hide_index=True)
+        st.dataframe(cmds.sort_values("timestamp", ascending=False).head(50), width="stretch", hide_index=True)
     else:
         st.info("No shell commands captured yet.")
 
@@ -704,7 +728,7 @@ if os.path.exists(PAYLOADS_FILE):
         payloads_df = payloads_df.sort_values("timestamp", ascending=False)
         st.dataframe(
             payloads_df,
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
             column_config={
                 "vt_link": st.column_config.LinkColumn("VirusTotal Pivot", display_text="Open in VT"),
@@ -740,7 +764,7 @@ attacker_summary = (
 with st.expander("🕒 View All Attackers Sorted by Time", expanded=False):
     st.dataframe(
         attacker_summary.sort_values("last_seen", ascending=False),
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -811,9 +835,9 @@ ti3.markdown(render_profile_card("Server Type (Shodan)", shodan_tags if shodan_t
 ti4.markdown(render_profile_card("Known CVEs", known_cves if known_cves else "None"), unsafe_allow_html=True)
 
 pv1, pv2, pv3, _ = st.columns([1, 1, 1, 3])
-pv1.link_button("🔎 AbuseIPDB", f"https://www.abuseipdb.com/check/{selected_ip}", use_container_width=True)
-pv2.link_button("🦠 VirusTotal", f"https://www.virustotal.com/gui/ip-address/{selected_ip}", use_container_width=True)
-pv3.link_button("🛰️ Shodan", f"https://www.shodan.io/host/{selected_ip}", use_container_width=True)
+pv1.link_button("🔎 AbuseIPDB", f"https://www.abuseipdb.com/check/{selected_ip}", width="stretch")
+pv2.link_button("🦠 VirusTotal", f"https://www.virustotal.com/gui/ip-address/{selected_ip}", width="stretch")
+pv3.link_button("🛰️ Shodan", f"https://www.shodan.io/host/{selected_ip}", width="stretch")
 
 if "session" in ip_df.columns:
     sessions = ["All Sessions"] + ip_df["session"].unique().tolist()
@@ -828,14 +852,14 @@ with tab1:
     cmd_cols = ["timestamp", "session", "command"] if "session" in view_df.columns else ["timestamp", "command"]
     ip_cmds = view_df[view_df["event_type"] == "cowrie.command.input"][cmd_cols]
     if not ip_cmds.empty:
-        st.dataframe(ip_cmds.sort_values("timestamp", ascending=False), use_container_width=True, hide_index=True)
+        st.dataframe(ip_cmds.sort_values("timestamp", ascending=False), width="stretch", hide_index=True)
     else:
         st.info("This IP did not execute any shell commands (brute-force only).")
 
 with tab2:
     creds_tried = view_df[(view_df["username"] != "") | (view_df["password"] != "")][["timestamp", "username", "password", "event_type"]]
     if not creds_tried.empty:
-        st.dataframe(creds_tried.sort_values("timestamp", ascending=False), use_container_width=True, hide_index=True)
+        st.dataframe(creds_tried.sort_values("timestamp", ascending=False), width="stretch", hide_index=True)
     else:
         st.info("No credentials recorded for this session.")
 

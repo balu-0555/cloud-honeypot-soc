@@ -20,4 +20,5 @@ intel_cache.json
 alerted_sessions.json
 threat_feeds/
 last_synced.txt
+last_tg_backup.txt
 incident_report_*.md
