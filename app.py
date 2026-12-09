@@ -8,10 +8,11 @@ from docx import Document
 from docx.shared import Pt
 import html as html_lib
 import io
+import json
+import os
+import re
 import subprocess
 import sys
-import os
-import json
 
 st.set_page_config(page_title="SOC Honeypot Command Center", layout="wide")
 
@@ -45,6 +46,7 @@ HONEYFILE_KEYWORDS = [
     "db_prod_dump.zip",
     ".bash_history",
 ]
+HONEYFILE_PATTERN = "|".join(re.escape(k) for k in HONEYFILE_KEYWORDS)
 
 
 def pdf_safe(text):
@@ -398,7 +400,7 @@ if filtered_df.empty:
 
 # --- Trap File Breach Detection ---
 decoy_hits = filtered_df[
-    filtered_df["command"].str.contains("|".join(HONEYFILE_KEYWORDS), case=False, na=False)
+    filtered_df["command"].str.contains(HONEYFILE_PATTERN, case=False, na=False)
 ]
 if not decoy_hits.empty:
     st.error(
@@ -605,7 +607,7 @@ with tab_mitre:
             "T1105 Ingress Tool Transfer": int(cmd_series.str.contains("wget|curl|tftp|ftpget", case=False, na=False).sum()),
             "T1562.004 Impair Defenses": int(cmd_series.str.contains("iptables|ufw", case=False, na=False).sum()),
             "T1552.001 Decoy Credentials": int(
-                cmd_series.str.contains("|".join(HONEYFILE_KEYWORDS), case=False, na=False).sum()
+                cmd_series.str.contains(HONEYFILE_PATTERN, case=False, na=False).sum()
             ),
         }
         mitre_df = pd.DataFrame(
@@ -688,7 +690,7 @@ with c2:
     st.subheader("💻 Recent Captured Commands (All Attackers)")
     cmds = filtered_df[filtered_df["event_type"] == "cowrie.command.input"][["timestamp", "src_ip", "country", "command"]]
     if not cmds.empty:
-        st.dataframe(cmds.tail(25), use_container_width=True, hide_index=True)
+        st.dataframe(cmds.sort_values("timestamp", ascending=False).head(50), use_container_width=True, hide_index=True)
     else:
         st.info("No shell commands captured yet.")
 
@@ -699,6 +701,7 @@ st.subheader("🦠 Downloaded Malware & Attack Links")
 if os.path.exists(PAYLOADS_FILE):
     payloads_df = pd.read_csv(PAYLOADS_FILE).fillna("")
     if not payloads_df.empty:
+        payloads_df = payloads_df.sort_values("timestamp", ascending=False)
         st.dataframe(
             payloads_df,
             use_container_width=True,
@@ -719,8 +722,53 @@ st.divider()
 # --- Individual Attacker & Session Inspector ---
 st.subheader("🕵️ Individual Attacker & Session Inspector")
 
-ip_list = filtered_df["src_ip"].unique().tolist()
-selected_ip = st.selectbox("Select an Attacker IP to isolate their activity:", ip_list)
+attacker_summary = (
+    filtered_df[filtered_df["src_ip"] != ""]
+    .groupby("src_ip", as_index=False)
+    .agg(
+        country=("country", "first"),
+        city=("city", "first"),
+        actor_type=("actor_type", "first"),
+        malicious_ip=("blocklist_hit", "first"),
+        events=("timestamp", "count"),
+        sessions=("session", "nunique"),
+        first_seen=("timestamp", "min"),
+        last_seen=("timestamp", "max"),
+    )
+)
+
+with st.expander("🕒 View All Attackers Sorted by Time", expanded=False):
+    st.dataframe(
+        attacker_summary.sort_values("last_seen", ascending=False),
+        use_container_width=True,
+        hide_index=True,
+    )
+
+sort_col, ip_col = st.columns([1, 2])
+with sort_col:
+    ip_sort_mode = st.selectbox(
+        "Sort Attackers By:",
+        ["🕒 Most Recent (Last Seen)", "🕰️ Oldest First (First Seen)", "🔥 Most Active (Events)"],
+    )
+
+if ip_sort_mode == "🕒 Most Recent (Last Seen)":
+    sorted_summary = attacker_summary.sort_values("last_seen", ascending=False)
+elif ip_sort_mode == "🕰️ Oldest First (First Seen)":
+    sorted_summary = attacker_summary.sort_values("first_seen", ascending=True)
+else:
+    sorted_summary = attacker_summary.sort_values("events", ascending=False)
+
+ip_list = sorted_summary["src_ip"].tolist()
+ip_labels = {
+    row["src_ip"]: f"{row['src_ip']} — {row['country']} | {row['events']} events (Last: {str(row['last_seen'])[:19].replace('T', ' ')})"
+    for _, row in sorted_summary.iterrows()
+}
+with ip_col:
+    selected_ip = st.selectbox(
+        "Select an Attacker IP to isolate their activity:",
+        ip_list,
+        format_func=lambda ip: ip_labels.get(ip, ip),
+    )
 
 ip_df = filtered_df[filtered_df["src_ip"] == selected_ip]
 first_seen = ip_df["timestamp"].min()
@@ -780,14 +828,14 @@ with tab1:
     cmd_cols = ["timestamp", "session", "command"] if "session" in view_df.columns else ["timestamp", "command"]
     ip_cmds = view_df[view_df["event_type"] == "cowrie.command.input"][cmd_cols]
     if not ip_cmds.empty:
-        st.dataframe(ip_cmds, use_container_width=True, hide_index=True)
+        st.dataframe(ip_cmds.sort_values("timestamp", ascending=False), use_container_width=True, hide_index=True)
     else:
         st.info("This IP did not execute any shell commands (brute-force only).")
 
 with tab2:
     creds_tried = view_df[(view_df["username"] != "") | (view_df["password"] != "")][["timestamp", "username", "password", "event_type"]]
     if not creds_tried.empty:
-        st.dataframe(creds_tried, use_container_width=True, hide_index=True)
+        st.dataframe(creds_tried.sort_values("timestamp", ascending=False), use_container_width=True, hide_index=True)
     else:
         st.info("No credentials recorded for this session.")
 
