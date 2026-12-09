@@ -1,4 +1,4 @@
-﻿# Python & Virtual Environment
+# Python & Virtual Environment
 venv/
 __pycache__/
 *.pyc
@@ -10,8 +10,14 @@ start_dashboard.bat
 *.pem
 *.key
 
-# Raw Logs, GeoIP Cache & Local Reports (contains your test IP)
+# Raw Logs, Caches, IOC Exports & Local Reports
 cowrie.json
 enriched_attacks.csv
+iocs.csv
+payloads.csv
 geoip_cache.json
+intel_cache.json
+alerted_sessions.json
+threat_feeds/
+last_synced.txt
 incident_report_*.md
