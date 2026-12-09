@@ -206,16 +206,32 @@ if [ -f "$HONEYPOT_DIR/cowrie-env/bin/activate" ]; then
     source "$HONEYPOT_DIR/cowrie-env/bin/activate"
 fi
 
-if [ -x "$HONEYPOT_DIR/bin/createfs" ]; then
+CREATEFS_BIN="$(command -v createfs || true)"
+if [ -z "$CREATEFS_BIN" ] && [ -x "$HONEYPOT_DIR/bin/createfs" ]; then
+    CREATEFS_BIN="$HONEYPOT_DIR/bin/createfs"
+fi
+
+COWRIE_BIN="$(command -v cowrie || true)"
+if [ -z "$COWRIE_BIN" ] && [ -x "$HONEYPOT_DIR/bin/cowrie" ]; then
+    COWRIE_BIN="$HONEYPOT_DIR/bin/cowrie"
+fi
+
+if [ -n "$CREATEFS_BIN" ]; then
+    mkdir -p "$HONEYPOT_DIR/share/cowrie"
     if [ -f "$HONEYPOT_DIR/share/cowrie/fs.pickle" ]; then
         cp -f "$HONEYPOT_DIR/share/cowrie/fs.pickle" "$HONEYPOT_DIR/share/cowrie/fs.pickle.bak"
     fi
-    "$HONEYPOT_DIR/bin/createfs" -l "$HONEYFS" -o "$HONEYPOT_DIR/share/cowrie/fs.pickle"
+    "$CREATEFS_BIN" -l "$HONEYFS" -o "$HONEYPOT_DIR/share/cowrie/fs.pickle"
 else
-    echo "[WARN] bin/createfs not found; skipping fs.pickle rebuild."
+    echo "[WARN] createfs not found; skipping fs.pickle rebuild."
 fi
 
-"$HONEYPOT_DIR/bin/cowrie" restart
-"$HONEYPOT_DIR/bin/cowrie" status
+if [ -n "$COWRIE_BIN" ]; then
+    "$COWRIE_BIN" restart
+    "$COWRIE_BIN" status
+else
+    echo "[ERROR] cowrie binary not found."
+    exit 1
+fi
 
 echo "Done! fin-api-gw01 honeyfs and locked decoy files are active."

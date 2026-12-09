@@ -38,6 +38,7 @@ flowchart LR
 | `sync_logs.py` | Unified sync runner: gzip-compressed SSH pull of all `cowrie.json*` rotated logs, atomic `.tmp` replacement, parser execution, `last_synced.txt` update, and daily `.json.gz` Telegram backup | Yes |
 | `setup_auto_sync.ps1` | Registers the `HoneypotAutoSync` Windows Scheduled Task to run `sync_logs.py` silently every 6 hours via `venv\Scripts\pythonw.exe` | Yes |
 | `setup_realistic_honeyfs.sh` | Idempotent AWS Cowrie deployment script: sets identity to `fin-api-gw01`, scrubs honeypot tells, adds dotfiles, plants 3 locked decoy files + breadcrumb trail, rebuilds `fs.pickle`, restarts Cowrie | Yes |
+| `aws_tg_watch.py` | 24/7 AWS EC2-side stdlib watcher: checks `cowrie.json*` every 6h via `cron` (`0 */6 * * *`), sends Telegram trap-file alerts and daily `.json.gz` backups even when laptop is off | Yes |
 | `config.example.json` | Safe template for `aws_ip`, `aws_port`, `pem_filename`, `telegram_bot_token`, `telegram_chat_id` | Yes |
 | `requirements.txt` | Pinned/required Python dependencies (`streamlit`, `pandas`, `folium`, `streamlit-folium`, `requests`, `plotly`, `fpdf2`, `python-docx`) | Yes |
 | `.gitignore` | Excludes secrets, `.pem` keys, `cowrie.json`, CSV exports, JSON caches, `threat_feeds/`, `last_synced.txt`, `last_tg_backup.txt`, `venv/` | Yes |
